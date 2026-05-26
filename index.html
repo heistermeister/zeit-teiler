@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZeitTeiler - Zeitausgleich im Freundeskreis</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- CSS Style -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- LZ String for link compression -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js" defer></script>
+    
+    <!-- QRious for QR Code generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js" defer></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-brand">
+                <div class="brand-icon">
+                    <i data-lucide="clock"></i>
+                </div>
+                <h1>ZeitTeiler</h1>
+            </div>
+            
+            <div class="header-actions">
+                <div class="group-selector-container">
+                    <select id="groupSelect" class="select-input">
+                        <!-- Dynamically populated -->
+                    </select>
+                    <button id="btnNewGroup" class="btn btn-secondary icon-only" title="Neue Gruppe erstellen">
+                        <i data-lucide="plus"></i>
+                    </button>
+                </div>
+                
+                <div class="action-buttons">
+                    <button id="btnShareGroup" class="btn btn-primary" title="Gruppe mit Freunden teilen">
+                        <i data-lucide="share-2"></i>
+                        <span>Teilen</span>
+                    </button>
+                    <button id="btnExport" class="btn btn-ghost icon-only" title="Exportieren (.json)">
+                        <i data-lucide="download"></i>
+                    </button>
+                    <button id="btnImport" class="btn btn-ghost icon-only" title="Importieren (.json)">
+                        <i data-lucide="upload"></i>
+                    </button>
+                    <input type="file" id="fileImportInput" accept=".json" style="display: none;">
+                </div>
+            </div>
+        </header>
+
+        <!-- Empty State (when no group exists) -->
+        <div id="emptyState" class="empty-state hidden">
+            <div class="empty-icon">
+                <i data-lucide="users-2"></i>
+            </div>
+            <h2>Willkommen bei ZeitTeiler!</h2>
+            <p>Erstelle deine erste Gruppe, um Zeit unter Freunden auszugleichen. Perfekt für WGs, Nachbarschaftshilfe oder gemeinsame Projekte.</p>
+            <button id="btnCreateFirstGroup" class="btn btn-primary btn-large">
+                <i data-lucide="plus"></i> Erste Gruppe erstellen
+            </button>
+        </div>
+
+        <!-- Main Content (visible when a group is selected) -->
+        <main id="mainContent" class="app-main">
+            <!-- Grid Layout -->
+            <div class="dashboard-grid">
+                
+                <!-- Left Side: Balances and Settlements -->
+                <div class="dashboard-sidebar">
+                    <!-- Balance Summary Card -->
+                    <section class="card balance-card">
+                        <div class="card-header">
+                            <h2 class="card-title">
+                                <i data-lucide="bar-chart-3"></i> Bilanzen
+                            </h2>
+                            <span class="card-subtitle">Wer hat wie viel Zeit gegeben (+) oder erhalten (-)</span>
+                        </div>
+                        <div class="card-body">
+                            <!-- Stats summary -->
+                            <div class="stats-overview">
+                                <div class="stat-item">
+                                    <span class="stat-label">Gesamtzeit</span>
+                                    <span id="statTotalTime" class="stat-value">0h</span>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-label">Mitglieder</span>
+                                    <span id="statMembersCount" class="stat-value">0</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Balance List (dynamic bars) -->
+                            <div id="balanceList" class="balance-list">
+                                <!-- Dynamically populated -->
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Settlements Card -->
+                    <section class="card settlements-card">
+                        <div class="card-header">
+                            <h2 class="card-title">
+                                <i data-lucide="arrow-right-left"></i> Zeitausgleich
+                            </h2>
+                            <span class="card-subtitle">Vorschläge zur optimalen Tilgung der Zeit-Schulden</span>
+                        </div>
+                        <div class="card-body">
+                            <div id="settlementsList" class="settlements-list">
+                                <!-- Dynamically populated -->
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Right Side: Transactions -->
+                <div class="dashboard-content">
+                    <section class="card transactions-card">
+                        <div class="card-header flex-header">
+                            <div>
+                                <h2 class="card-title">
+                                    <i data-lucide="history"></i> Aktivitäten
+                                </h2>
+                                <span class="card-subtitle">Chronologische Liste der erbrachten Hilfeleistungen</span>
+                            </div>
+                            <button id="btnNewTransaction" class="btn btn-primary">
+                                <i data-lucide="plus-circle"></i>
+                                <span>Aktivität buchen</span>
+                            </button>
+                        </div>
+                        <div class="card-body scrollable-body">
+                            <div id="transactionsList" class="transactions-list">
+                                <!-- Dynamically populated -->
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL: Neue Gruppe -->
+    <div id="modalGroup" class="modal-overlay hidden">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h3 id="modalGroupTitle">Neue Gruppe erstellen</h3>
+                <button class="modal-close btn-close-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="formGroup">
+                    <input type="hidden" id="editGroupId">
+                    <div class="form-group">
+                        <label for="groupName">Gruppenname</label>
+                        <input type="text" id="groupName" required placeholder="z.B. WG Hauptstraße, Nachbarschaftshilfe" class="form-input">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Mitglieder hinzufügen</label>
+                        <div class="input-inline">
+                            <input type="text" id="memberNameInput" placeholder="Name eingeben..." class="form-input">
+                            <button type="button" id="btnAddMember" class="btn btn-secondary">Hinzufügen</button>
+                        </div>
+                        <div id="membersBadgeContainer" class="badges-container">
+                            <!-- Badges dynamically added here -->
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost btn-close-modal">Abbrechen</button>
+                <button type="submit" form="formGroup" class="btn btn-primary">Speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Neue Transaktion -->
+    <div id="modalTransaction" class="modal-overlay hidden">
+        <div class="modal-container modal-large">
+            <div class="modal-header">
+                <h3>Aktivität buchen</h3>
+                <button class="modal-close btn-close-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="formTransaction">
+                    <input type="hidden" id="editTransactionId">
+                    
+                    <div class="form-row">
+                        <div class="form-group flex-2">
+                            <label for="txTitle">Was wurde getan?</label>
+                            <input type="text" id="txTitle" required placeholder="z.B. Umzugshelfer, Rasen gemäht, Einkaufen" class="form-input">
+                        </div>
+                        <div class="form-group flex-1">
+                            <label for="txDate">Datum</label>
+                            <input type="date" id="txDate" required class="form-input">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Dauer der Aktivität</label>
+                            <div class="time-picker-inputs">
+                                <div class="time-picker-field">
+                                    <input type="number" id="txHours" min="0" value="1" class="form-input text-center">
+                                    <span>Std.</span>
+                                </div>
+                                <div class="time-picker-field">
+                                    <input type="number" id="txMinutes" min="0" max="59" value="0" class="form-input text-center">
+                                    <span>Min.</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="txProvider">Wer hat die Arbeit gemacht?</label>
+                            <select id="txProvider" required class="select-input">
+                                <!-- Dynamic options of members -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group mt-4">
+                        <label>Für wen wurde die Arbeit gemacht? (Aufteilung)</label>
+                        <div class="split-type-selector">
+                            <button type="button" id="splitTypeEqual" class="btn-toggle active">Gleichmäßig</button>
+                            <button type="button" id="splitTypeCustom" class="btn-toggle">Individuell</button>
+                        </div>
+                        
+                        <!-- List of members with checkboxes or inputs -->
+                        <div id="splitMembersContainer" class="split-members-list mt-3">
+                            <!-- Dynamic checkboxes/inputs per member -->
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost btn-close-modal">Abbrechen</button>
+                <button type="submit" form="formTransaction" class="btn btn-primary">Speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Gruppe Teilen -->
+    <div id="modalShare" class="modal-overlay hidden">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h3>Gruppe teilen</h3>
+                <button class="modal-close btn-close-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body text-center">
+                <p class="share-desc">Teile diesen Link mit deinen Freunden. Wenn sie den Link öffnen, wird die Gruppe inklusive aller Aktivitäten auf ihrem Gerät importiert.</p>
+                
+                <div class="qr-code-wrapper">
+                    <canvas id="shareQRCode"></canvas>
+                </div>
+                
+                <div class="share-link-box">
+                    <input type="text" id="shareLinkInput" readonly class="form-input text-center">
+                    <button id="btnCopyShareLink" class="btn btn-primary mt-2 w-full">
+                        <i data-lucide="copy"></i> Link kopieren
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-close-modal w-full">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Gruppe Importieren / Zusammenführen -->
+    <div id="modalImportMerge" class="modal-overlay hidden">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h3>Gruppe importieren</h3>
+                <button class="modal-close btn-close-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="import-alert-icon">
+                    <i data-lucide="download-cloud"></i>
+                </div>
+                <h4 id="importGroupName" class="text-center mt-2">Gruppe: "..."</h4>
+                <p class="import-desc mt-3">Es wurde eine geteilte Gruppe im Link gefunden. Was möchtest du tun?</p>
+                
+                <div class="import-options mt-4">
+                    <div class="import-option-card active" id="importOptionNew">
+                        <div class="option-radio"></div>
+                        <div class="option-details">
+                            <h5>Als neue Gruppe hinzufügen</h5>
+                            <p>Die Gruppe wird separat importiert, ohne bestehende Gruppen zu überschreiben.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="import-option-card" id="importOptionMerge">
+                        <div class="option-radio"></div>
+                        <div class="option-details">
+                            <h5>Mit existierender Gruppe zusammenführen</h5>
+                            <p>Falls du diese Gruppe bereits hast, werden neue Aktivitäten hinzugefügt.</p>
+                            <select id="mergeTargetGroupSelect" class="select-input mt-2" disabled>
+                                <!-- Dynamically filled with existing groups of same/similar name -->
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost btn-close-modal">Verwerfen</button>
+                <button id="btnConfirmImport" class="btn btn-primary">Importieren</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastNotification" class="toast hidden">
+        <span id="toastMessage">Meldung</span>
+    </div>
+
+    <!-- JS Logic -->
+    <script src="app.js" defer></script>
+</body>
+</html>
